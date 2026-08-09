@@ -149,6 +149,7 @@ const controls: ReadonlyArray<readonly [string, string]> = [
   ['Arrow keys', 'move the pivot'],
   ['I J K L', 'shift up / left / down / right'],
   ['R', 'restart the current level'],
+  ['S', 'shuffle the current level'],
   ['Esc', 'show or hide this panel'],
 ];
 

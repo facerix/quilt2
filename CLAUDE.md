@@ -5,9 +5,9 @@ A tile-shifting puzzle game — "something like a 2-D Rubik's cube". Built as a 
 ## Domain
 
 - **Genre**: Puzzle. Cyclically shift whole rows and columns of a colored grid until it matches a goal pattern. Tiles wrap around as they slide off an edge.
-- **Levels**: 9 hand-authored levels in `src/levelData.ts`, escalating from a 2×2 to a 7×7.
-- **Grids are column-major**: `index = x * height + y`.
-- **Tile colors** are palette indices 0-7, resolved to the CSS custom properties `--tile-0` … `--tile-7`.
+- **Levels**: 9 levels in `src/levelData.ts`, escalating from a 2×2 to a 7×7. A single goal grid can generate a solvable shuffled start automatically.
+- **Grids are visual row grids**: `grid[y][x]`.
+- **Tile colors** are palette indices 0-15, resolved to the CSS custom properties `--tile-0` … `--tile-15`.
 - **Data model**: `DataStore` persists to localStorage under the key `quilt`, holding one `LevelProgress` record per level (`levelIndex`, `solved`, `moves`). Levels themselves are content and live in source, not the store.
 
 ## Architecture

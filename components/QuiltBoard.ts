@@ -12,7 +12,7 @@
  * no selection ring, no input.
  *
  * Tile colors come from CSS custom properties on the host or an ancestor:
- *   --tile-0 … --tile-7, --board-bg, --board-border,
+ *   --tile-0 … --tile-15, --board-bg, --board-border,
  *   --board-selection, --board-selection-outline
  */
 
@@ -24,7 +24,7 @@ import type { SwipeDirection } from '/src/gestures.js';
 import type { ShiftResult, TileSet } from '/src/TileSet.js';
 import type { TileColor } from '/src/levelData.js';
 
-const PALETTE_SIZE = 8;
+const PALETTE_SIZE = 16;
 const SHIFT_DURATION_MS = 130;
 
 /** Unmissable stand-in so a missing palette entry can't hide as a black tile. */
@@ -176,7 +176,6 @@ class QuiltBoard extends HTMLElement {
     const slide = animation ? (1 - progress) * layout.cell * -animation.result.delta : 0;
 
     const { width, height } = tileSet;
-    const tiles = tileSet.tiles;
     const movingIsColumn = animation?.result.axis === 'col';
 
     for (let x = 0; x < width; x++) {
@@ -185,7 +184,7 @@ class QuiltBoard extends HTMLElement {
           animation !== null &&
           (movingIsColumn ? x === animation.result.index : y === animation.result.index);
         if (isMoving) continue; // drawn below, with wrapping
-        this.#drawTile(ctx, layout, x, y, tiles[x * height + y]!);
+        this.#drawTile(ctx, layout, x, y, tileSet.tileAt(x, y));
       }
     }
 
@@ -204,7 +203,7 @@ class QuiltBoard extends HTMLElement {
       for (let i = 0; i < count; i++) {
         const x = movingIsColumn ? animation.result.index : i;
         const y = movingIsColumn ? i : animation.result.index;
-        const color = tiles[x * height + y]!;
+        const color = tileSet.tileAt(x, y);
 
         for (const wrapOffset of [-span, 0, span]) {
           const offset = slide + wrapOffset;
