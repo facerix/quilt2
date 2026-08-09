@@ -84,7 +84,8 @@ header {
     text-align: center;
   }
 
-  a, a:visited {
+  a,
+  a:visited {
     color: var(--accent-color);
 
     &:focus,
