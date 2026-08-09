@@ -2,7 +2,8 @@
 // knowledge: geometry belongs to the renderer, so this stays unit-testable and
 // the renderer stays swappable.
 
-import type { Level, TileColor } from '/src/levelData.js';
+import { TILE_COLOR_COUNT } from '/src/levelData.js';
+import type { Level, TileColor, TileGrid } from '/src/levelData.js';
 
 export type ShiftDirection = 'up' | 'down' | 'left' | 'right';
 
@@ -18,35 +19,59 @@ export interface ShiftResult {
 /** Modulo that returns a non-negative result, unlike JS `%`. */
 const wrap = (value: number, size: number): number => ((value % size) + size) % size;
 
+const validateGrid = (name: string, grid: TileGrid): { width: number; height: number } => {
+  if (!Array.isArray(grid) || grid.length === 0) {
+    throw new Error(`TileSet: level ${name} grid must not be empty`);
+  }
+
+  const height = grid.length;
+  const width = grid[0]?.length ?? 0;
+  if (width <= 0) {
+    throw new Error(`TileSet: level ${name} grid must not have empty rows`);
+  }
+
+  grid.forEach((row, y) => {
+    if (!Array.isArray(row) || row.length !== width) {
+      throw new Error(
+        `TileSet: level ${name} row ${y} has ${row?.length ?? 0} cells, expected ${width}`
+      );
+    }
+    row.forEach((color, x) => {
+      if (!Number.isInteger(color) || color < 0 || color >= TILE_COLOR_COUNT) {
+        throw new Error(`TileSet: level ${name} has invalid color ${color} at (${x}, ${y})`);
+      }
+    });
+  });
+
+  return { width, height };
+};
+
+const copyGrid = (grid: TileGrid): TileColor[][] => grid.map(row => [...row]);
+
 export class TileSet {
   readonly #width: number;
   readonly #height: number;
-  readonly #start: readonly TileColor[];
-  readonly #goal: readonly TileColor[];
-  #tiles: TileColor[];
+  readonly #start: TileGrid;
+  readonly #goal: TileGrid;
+  #tiles: TileColor[][];
   #selected = 0;
 
   constructor(level: Level) {
-    const cells = level.width * level.height;
-    if (!Number.isInteger(cells) || cells <= 0) {
-      throw new Error(`TileSet: level has invalid dimensions ${level.width}x${level.height}`);
-    }
-    if (level.start?.length !== cells) {
+    const startSize = validateGrid('start', level.start);
+    const goalSize = validateGrid('goal', level.goal);
+
+    if (startSize.width !== goalSize.width || startSize.height !== goalSize.height) {
       throw new Error(
-        `TileSet: level start has ${level.start?.length ?? 0} cells, expected ${cells}`
-      );
-    }
-    if (level.goal?.length !== cells) {
-      throw new Error(
-        `TileSet: level goal has ${level.goal?.length ?? 0} cells, expected ${cells}`
+        `TileSet: level start is ${startSize.width}x${startSize.height}, but goal is ` +
+          `${goalSize.width}x${goalSize.height}`
       );
     }
 
-    this.#width = level.width;
-    this.#height = level.height;
+    this.#width = startSize.width;
+    this.#height = startSize.height;
     this.#start = level.start;
     this.#goal = level.goal;
-    this.#tiles = [...level.start];
+    this.#tiles = copyGrid(level.start);
   }
 
   get width(): number {
@@ -57,12 +82,13 @@ export class TileSet {
     return this.#height;
   }
 
-  /** Column-major: index = x * height + y. */
-  get tiles(): readonly TileColor[] {
+  /** Current tiles in visual row-major order: `tiles[y][x]`. */
+  get tiles(): TileGrid {
     return this.#tiles;
   }
 
-  get goal(): readonly TileColor[] {
+  /** Goal tiles in visual row-major order: `goal[y][x]`. */
+  get goal(): TileGrid {
     return this.#goal;
   }
 
@@ -71,20 +97,25 @@ export class TileSet {
   }
 
   get selectedColumn(): number {
-    return Math.floor(this.#selected / this.#height);
+    return this.#selected % this.#width;
   }
 
   get selectedRow(): number {
-    return this.#selected % this.#height;
+    return Math.floor(this.#selected / this.#width);
+  }
+
+  tileAt(x: number, y: number): TileColor {
+    return this.#tiles[y]![x]!;
   }
 
   get isSolved(): boolean {
-    return this.#tiles.every((color, i) => color === this.#goal[i]);
+    return this.#tiles.every((row, y) => row.every((color, x) => color === this.#goal[y]![x]));
   }
 
-  /** Select by flat index. Returns false (leaving the selection alone) if out of range. */
+  /** Select by flat row-major index. Returns false if out of range. */
   selectIndex(index: number): boolean {
-    if (!Number.isInteger(index) || index < 0 || index >= this.#tiles.length) {
+    const cells = this.#width * this.#height;
+    if (!Number.isInteger(index) || index < 0 || index >= cells) {
       return false;
     }
     this.#selected = index;
@@ -96,23 +127,25 @@ export class TileSet {
     if (x < 0 || x >= this.#width || y < 0 || y >= this.#height) {
       return false;
     }
-    return this.selectIndex(x * this.#height + y);
+    return this.selectIndex(y * this.#width + x);
   }
 
   /** Move the pivot one cell, staying inside the board. Returns false if it couldn't. */
   moveSelection(direction: ShiftDirection): boolean {
-    const height = this.#height;
+    const width = this.#width;
     const selected = this.#selected;
 
     switch (direction) {
       case 'up':
-        return selected % height !== 0 ? this.selectIndex(selected - 1) : false;
+        return selected >= width ? this.selectIndex(selected - width) : false;
       case 'down':
-        return selected % height !== height - 1 ? this.selectIndex(selected + 1) : false;
+        return selected < this.#width * (this.#height - 1)
+          ? this.selectIndex(selected + width)
+          : false;
       case 'left':
-        return selected >= height ? this.selectIndex(selected - height) : false;
+        return selected % width !== 0 ? this.selectIndex(selected - 1) : false;
       case 'right':
-        return selected < this.#tiles.length - height ? this.selectIndex(selected + height) : false;
+        return selected % width !== width - 1 ? this.selectIndex(selected + 1) : false;
     }
   }
 
@@ -147,30 +180,23 @@ export class TileSet {
   }
 
   reset(): void {
-    this.#tiles = [...this.#start];
+    this.#tiles = copyGrid(this.#start);
     this.#selected = 0;
   }
 
   #shiftColumn(column: number, delta: -1 | 1): void {
-    const height = this.#height;
-    const base = column * height;
-    const before = this.#tiles.slice(base, base + height);
+    const before = this.#tiles.map(row => row[column]!);
 
-    for (let y = 0; y < height; y++) {
-      this.#tiles[base + y] = before[wrap(y - delta, height)]!;
+    for (let y = 0; y < this.#height; y++) {
+      this.#tiles[y]![column] = before[wrap(y - delta, this.#height)]!;
     }
   }
 
   #shiftRow(row: number, delta: -1 | 1): void {
-    const width = this.#width;
-    const height = this.#height;
-    const before: TileColor[] = [];
-    for (let x = 0; x < width; x++) {
-      before.push(this.#tiles[x * height + row]!);
-    }
+    const before = [...this.#tiles[row]!];
 
-    for (let x = 0; x < width; x++) {
-      this.#tiles[x * height + row] = before[wrap(x - delta, width)]!;
+    for (let x = 0; x < this.#width; x++) {
+      this.#tiles[row]![x] = before[wrap(x - delta, this.#width)]!;
     }
   }
 }

@@ -118,6 +118,7 @@ const startGame = async (): Promise<void> => {
 
   mustFind('#btnHelp').addEventListener('click', () => help.show());
   mustFind('#btnRestart').addEventListener('click', () => game.restart());
+  mustFind('#btnShuffle').addEventListener('click', () => game.shuffle());
   PAD_BUTTONS.forEach(([selector, direction]) => {
     mustFind(selector).addEventListener('click', () => game.shift(direction));
   });
@@ -149,6 +150,12 @@ const startGame = async (): Promise<void> => {
     if (event.code === 'KeyR') {
       event.preventDefault();
       game.restart();
+      return;
+    }
+
+    if (event.code === 'KeyS') {
+      event.preventDefault();
+      game.shuffle();
     }
   });
 

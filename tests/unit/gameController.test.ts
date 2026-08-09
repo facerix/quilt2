@@ -6,10 +6,14 @@ import type { Level } from '/src/levelData.js';
 
 // Solvable in one move: shifting row 1 swaps its two tiles into the goal.
 const ONE_MOVE_LEVEL: Level = {
-  width: 2,
-  height: 2,
-  start: [0, 0, 1, 1],
-  goal: [0, 1, 1, 0],
+  start: [
+    [0, 1],
+    [0, 1],
+  ],
+  goal: [
+    [0, 1],
+    [1, 0],
+  ],
 };
 
 /** A scheduler the test drives by hand, so no test ever waits on a real timer. */
@@ -174,6 +178,27 @@ test('restart puts the current level back to its starting grid', () => {
   assert.equal(game.snapshot.moves, 0, 'restarting resets the move count');
   assert.equal(game.snapshot.levelIndex, 0, 'restarting stays on the same level');
   assert.equal(game.snapshot.tileSet.selected, 0);
+});
+
+test('shuffle replaces the current start while preserving the goal and move count', () => {
+  const randomValues = [0, 0, 0.9];
+  const game = new GameController({
+    levels: [ONE_MOVE_LEVEL],
+    shuffleMoves: 1,
+    random: () => randomValues.shift()!,
+  });
+  game.start();
+
+  game.shift('down');
+  assert.equal(game.snapshot.moves, 1);
+
+  game.shuffle();
+
+  assert.equal(game.snapshot.state, 'play');
+  assert.equal(game.snapshot.moves, 0);
+  assert.deepEqual(game.snapshot.goalSet.tiles, ONE_MOVE_LEVEL.goal);
+  assert.notDeepEqual(game.snapshot.tileSet.tiles, ONE_MOVE_LEVEL.start);
+  assert.notDeepEqual(game.snapshot.tileSet.tiles, game.snapshot.goalSet.tiles);
 });
 
 test('a change event carries a snapshot on every transition', () => {

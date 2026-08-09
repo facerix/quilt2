@@ -3,49 +3,21 @@ import assert from 'node:assert/strict';
 
 import { TileSet } from '../../src/TileSet.ts';
 import { LEVELS } from '../../src/levelData.ts';
-import type { Level, TileColor } from '../../src/levelData.ts';
+import type { Level, TileColor, TileGrid } from '../../src/levelData.ts';
 import type { ShiftDirection } from '../../src/TileSet.ts';
 
-/**
- * Grids are stored column-major (index = x * height + y), which is hard to read
- * in a literal. These helpers let the tests be written and asserted as visual
- * rows, so a failure prints something a human can match against the board.
- */
-const colMajor = (rows: readonly (readonly number[])[]): TileColor[] => {
-  const height = rows.length;
-  const width = rows[0]!.length;
-  const flat: number[] = Array.from({ length: width * height }, () => 0);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      flat[x * height + y] = rows[y]![x]!;
-    }
-  }
-  return flat as TileColor[];
-};
-
-const toRows = (tiles: readonly TileColor[], width: number, height: number): number[][] => {
-  const rows: number[][] = [];
-  for (let y = 0; y < height; y++) {
-    const row: number[] = [];
-    for (let x = 0; x < width; x++) {
-      row.push(tiles[x * height + y]!);
-    }
-    rows.push(row);
-  }
-  return rows;
-};
+const grid = (rows: readonly (readonly number[])[]): TileGrid =>
+  rows.map(row => row.map(color => color as TileColor));
 
 const makeLevel = (
   startRows: readonly (readonly number[])[],
   goalRows?: readonly (readonly number[])[]
 ): Level => ({
-  width: startRows[0]!.length,
-  height: startRows.length,
-  start: colMajor(startRows),
-  goal: colMajor(goalRows ?? startRows),
+  start: grid(startRows),
+  goal: grid(goalRows ?? startRows),
 });
 
-const rowsOf = (ts: TileSet): number[][] => toRows(ts.tiles, ts.width, ts.height);
+const rowsOf = (ts: TileSet): number[][] => ts.tiles.map(row => [...row]);
 
 // A 2-wide, 3-tall board with six distinct colors — unambiguous for column shifts.
 const TALL = [
@@ -60,10 +32,9 @@ const WIDE = [
   [3, 4, 5],
 ];
 
-test('column-major indexing round-trips through the tiles getter', () => {
+test('the tiles getter exposes the visual row grid', () => {
   const ts = new TileSet(makeLevel(TALL));
-  assert.deepEqual(ts.tiles, [0, 2, 4, 1, 3, 5]);
-  assert.deepEqual(rowsOf(ts), TALL);
+  assert.deepEqual(ts.tiles, TALL);
 });
 
 test('shifting a column down wraps the bottom tile to the top', () => {
@@ -139,11 +110,13 @@ test('each shift is undone by its opposite, on every shipped level', () => {
   ];
 
   LEVELS.forEach((level, i) => {
+    const width = level.start[0]!.length;
+    const height = level.start.length;
     for (const [dir, undo] of opposites) {
-      for (let position = 0; position < level.width * level.height; position++) {
+      for (let position = 0; position < width * height; position++) {
         const ts = new TileSet(level);
         ts.selectIndex(position);
-        const before = [...ts.tiles];
+        const before = ts.tiles.map(row => [...row]);
 
         ts.shift(dir);
         ts.shift(undo);
@@ -171,7 +144,7 @@ test('the selection stays put when a row or column shifts beneath it', () => {
 });
 
 test('selection movement is clamped at all four edges', () => {
-  // 2 wide, 3 tall. Column-major indices:  col0 = 0,1,2   col1 = 3,4,5
+  // 2 wide, 3 tall. Row-major indices: row0 = 0,1   row1 = 2,3   row2 = 4,5
   const ts = new TileSet(makeLevel(TALL));
 
   assert.equal(ts.selected, 0, 'should start at the top-left cell');
@@ -184,9 +157,9 @@ test('selection movement is clamped at all four edges', () => {
 
   assert.equal(ts.moveSelection('down'), true);
   assert.equal(ts.moveSelection('down'), true);
-  assert.equal(ts.selected, 2, 'should be at the bottom of column 0');
+  assert.equal(ts.selected, 4, 'should be at the bottom of column 0');
   assert.equal(ts.moveSelection('down'), false, 'cannot move down from the bottom row');
-  assert.equal(ts.selected, 2);
+  assert.equal(ts.selected, 4);
 
   // Regression: the original guard was `selected < length - height + 1`, which
   // let the last column try to step off the board.
@@ -198,10 +171,10 @@ test('selection movement is clamped at all four edges', () => {
 
 test('moving up and down does not leak between columns', () => {
   const ts = new TileSet(makeLevel(TALL));
-  ts.moveSelection('right'); // index 3, top of column 1
-  assert.equal(ts.selected, 3);
-  assert.equal(ts.moveSelection('up'), false, 'index 3 is the top of column 1, not below index 2');
-  assert.equal(ts.selected, 3);
+  ts.moveSelection('right'); // index 1, top of column 1
+  assert.equal(ts.selected, 1);
+  assert.equal(ts.moveSelection('up'), false, 'index 1 is the top of column 1');
+  assert.equal(ts.selected, 1);
 });
 
 test('isSolved is false until the grid exactly matches the goal', () => {
@@ -236,23 +209,23 @@ test('malformed level data is rejected at construction', () => {
   const base = makeLevel(WIDE);
 
   assert.throws(
-    () => new TileSet({ ...base, goal: undefined as unknown as TileColor[] }),
+    () => new TileSet({ ...base, goal: undefined as unknown as TileGrid }),
     /goal/i,
     'a missing goal must be rejected'
   );
   assert.throws(
-    () => new TileSet({ ...base, goal: [0, 1] as TileColor[] }),
+    () => new TileSet({ ...base, goal: [[0, 1]] as unknown as TileGrid }),
     /goal/i,
     'a wrong-length goal must be rejected'
   );
   assert.throws(
-    () => new TileSet({ ...base, start: [0, 1] as TileColor[] }),
+    () => new TileSet({ ...base, start: [[0, 1]] as unknown as TileGrid }),
     /start/i,
     'a wrong-length start must be rejected'
   );
   assert.throws(
-    () => new TileSet({ ...base, width: 0 }),
-    /dimensions/i,
+    () => new TileSet({ ...base, start: [] as unknown as TileGrid }),
+    /grid/i,
     'a zero-size board must be rejected'
   );
 });
@@ -276,7 +249,7 @@ test('reset restores both the starting grid and the selection', () => {
 
 test('the level passed in is never mutated', () => {
   const level = makeLevel(TALL);
-  const pristine = [...level.start];
+  const pristine = level.start.map(row => [...row]);
 
   const ts = new TileSet(level);
   ts.shift('down');

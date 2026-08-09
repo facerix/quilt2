@@ -7,7 +7,8 @@
 
 import { TileSet } from '/src/TileSet.js';
 import type { ShiftDirection, ShiftResult } from '/src/TileSet.js';
-import type { Level } from '/src/levelData.js';
+import { defineLevel } from '/src/levelData.js';
+import type { Level, RandomSource } from '/src/levelData.js';
 
 export type GameState = 'play' | 'cleared' | 'win';
 
@@ -32,6 +33,10 @@ export interface GameControllerOptions {
   /** Injectable timer, so tests never wait on the clock. */
   schedule?: (callback: () => void, delayMs: number) => number;
   cancel?: (handle: number) => void;
+  /** Injectable source for deterministic shuffle tests. */
+  random?: RandomSource;
+  /** Number of legal shifts used by shuffle. */
+  shuffleMoves?: number;
 }
 
 const DEFAULT_CLEARED_DELAY_MS = 1600;
@@ -42,6 +47,8 @@ export class GameController extends EventTarget {
   readonly #clearedDelayMs: number;
   readonly #schedule: (callback: () => void, delayMs: number) => number;
   readonly #cancel: (handle: number) => void;
+  readonly #random: RandomSource | undefined;
+  readonly #shuffleMoves: number | undefined;
 
   #levelIndex = 0;
   #state: GameState = 'play';
@@ -64,6 +71,8 @@ export class GameController extends EventTarget {
       options.schedule ??
       ((callback, delayMs) => setTimeout(callback, delayMs) as unknown as number);
     this.#cancel = options.cancel ?? (handle => clearTimeout(handle));
+    this.#random = options.random;
+    this.#shuffleMoves = options.shuffleMoves;
 
     const { tileSet, goalSet } = this.#buildLevel(0);
     this.#tileSet = tileSet;
@@ -136,6 +145,19 @@ export class GameController extends EventTarget {
     this.#emitChange();
   }
 
+  /** Generate a fresh solvable starting position for the current goal. */
+  shuffle(): void {
+    if (this.#state !== 'play') return;
+
+    const level = this.#levels[this.#levelIndex]!;
+    const shuffled = defineLevel(level.goal, {
+      moves: this.#shuffleMoves,
+      random: this.#random,
+    });
+    this.#loadLevel(this.#levelIndex, shuffled);
+    this.#emitChange();
+  }
+
   /** Drop any scheduled level advance — call when tearing the game down. */
   dispose(): void {
     this.#cancelPending();
@@ -162,8 +184,7 @@ export class GameController extends EventTarget {
     }, this.#clearedDelayMs);
   }
 
-  #buildLevel(index: number): { tileSet: TileSet; goalSet: TileSet } {
-    const level = this.#levels[index]!;
+  #buildLevel(index: number, level = this.#levels[index]!): { tileSet: TileSet; goalSet: TileSet } {
     return {
       tileSet: new TileSet(level),
       // The preview is a board whose starting position *is* the goal.
@@ -171,8 +192,8 @@ export class GameController extends EventTarget {
     };
   }
 
-  #loadLevel(index: number): void {
-    const { tileSet, goalSet } = this.#buildLevel(index);
+  #loadLevel(index: number, level = this.#levels[index]!): void {
+    const { tileSet, goalSet } = this.#buildLevel(index, level);
     this.#levelIndex = index;
     this.#tileSet = tileSet;
     this.#goalSet = goalSet;

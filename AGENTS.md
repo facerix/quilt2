@@ -14,8 +14,8 @@ That split is what makes the mechanics testable and the renderer replaceable —
 
 Specifics worth knowing:
 
-- **Grids are column-major**: `index = x * height + y`. Level arrays in `levelData.ts` are ported byte-for-byte from the original, so levels 8 and 9 render transposed relative to how they were authored. Don't "fix" this casually — it changes the puzzles.
-- **Tile colors are palette indices (0-7)**, resolved to CSS custom properties `--tile-0` … `--tile-7`. Canvas can't read CSS variables, so `QuiltBoard` reads them once via `getComputedStyle` and re-reads on color-scheme change.
+- **Grids are visual row grids**: `grid[y][x]`. `defineLevel(goal)` can generate a solvable shuffled start by applying legal row/column shifts.
+- **Tile colors are palette indices (0-15)**, resolved to CSS custom properties `--tile-0` … `--tile-15`. Canvas can't read CSS variables, so `QuiltBoard` reads them once via `getComputedStyle` and re-reads on color-scheme change.
 - **No game loop.** `requestAnimationFrame` runs only while a shift animation is in flight.
 - **DataStore holds progress only** (`LevelProgress` records keyed by `levelIndex`, since `addItem()` mints its own `id`). Levels are content and live in source.
 - **Tests can import app source with absolute `/src/...` specifiers** thanks to `tests/browserSpecifierHooks.mjs`, registered via `node --test --import ./tests/register.mjs`.
@@ -75,7 +75,7 @@ el.dataset.id = '456';
 | File | Purpose |
 |------|---------|
 | `src/TileSet.ts` | Puzzle mechanics. **Pure** — no canvas, DOM or pixel knowledge. |
-| `src/levelData.ts` | The 9 levels. Column-major grids (`index = x * height + y`). |
+| `src/levelData.ts` | The 9 levels. Visual row grids (`grid[y][x]`) and legal shuffle generation. |
 | `src/GameController.ts` | Game state machine and level progression. Also DOM-free. |
 | `src/boardGeometry.ts` | Pure cell-size / hit-testing math for the board. |
 | `src/gestures.ts` | Pointer tap + swipe handling. |

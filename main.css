@@ -23,6 +23,14 @@
   --tile-5: #46c26a;
   --tile-6: #00a0d1;
   --tile-7: #8b5cf6;
+  --tile-8: #ec4899;
+  --tile-9: #a16207;
+  --tile-10: #94a3b8;
+  --tile-11: #14b8a6;
+  --tile-12: #84cc16;
+  --tile-13: #4f46e5;
+  --tile-14: #d946ef;
+  --tile-15: #fb7185;
 
   --board-bg: #2b3350;
   --board-border: rgba(255, 255, 255, 0.28);
@@ -74,6 +82,16 @@ header {
     flex: 1;
     margin-right: 50px;
     text-align: center;
+  }
+
+  a,
+  a:visited {
+    color: var(--accent-color);
+
+    &:focus,
+    &:hover {
+      color: var(--page-color);
+    }
   }
 }
 
@@ -300,7 +318,8 @@ a:focus-visible {
 }
 
 #btnHelp,
-#btnRestart {
+#btnRestart,
+#btnShuffle {
   color: var(--page-color);
   border: 1px solid var(--board-border);
 }
