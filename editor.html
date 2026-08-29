@@ -1,0 +1,208 @@
+<!doctype html>
+
+<html lang="en" xml:lang="en" xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <title>Level Editor - Quilt</title>
+    <meta charset="utf-8" />
+    <meta name="description" content="Design a Quilt level and copy it into the level data file." />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#222844" />
+    <meta name="robots" content="noindex" />
+
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <link rel="stylesheet" href="/main.css" type="text/css" charset="utf-8" />
+
+    <style>
+      body {
+        min-height: 100vh;
+        overflow-y: auto;
+      }
+
+      header#main-head {
+        display: flex;
+        align-items: center;
+        gap: 1em;
+        padding: 0.75em 1em;
+      }
+
+      header#main-head h1 {
+        margin: 0;
+        font-size: 1.1rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      main {
+        flex-direction: column;
+        align-items: center;
+        gap: 1.5em;
+        padding: 1.5em 1em 4em;
+      }
+
+      .editor-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: center;
+        gap: 1.5em;
+      }
+
+      .editor-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35em;
+        font-size: 0.8rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        opacity: 0.85;
+      }
+
+      .editor-field input {
+        font: inherit;
+        font-size: 1rem;
+        text-transform: none;
+        letter-spacing: normal;
+        padding: 0.4em 0.6em;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.06);
+        color: inherit;
+      }
+
+      .editor-field input[type='number'] {
+        width: 5em;
+      }
+
+      #paletteLabel {
+        text-align: center;
+      }
+
+      #palette {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 0.4em;
+        margin-top: 0.4em;
+      }
+
+      .swatch {
+        width: 2em;
+        height: 2em;
+        border-radius: 6px;
+        border: 2px solid rgba(255, 255, 255, 0.25);
+        cursor: pointer;
+        padding: 0;
+      }
+
+      .swatch[aria-pressed='true'] {
+        border-color: #fff;
+        box-shadow: 0 0 0 2px #00a0d1;
+      }
+
+      #canvas {
+        display: grid;
+        gap: 1px;
+        background: rgba(255, 255, 255, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        touch-action: none;
+        width: min(90vw, 32rem);
+      }
+
+      .cell {
+        aspect-ratio: 1;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+      }
+
+      .editor-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1em;
+      }
+
+      .editor-actions button {
+        font: inherit;
+        padding: 0.6em 1.1em;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+        background: #00a0d1;
+        color: #04121a;
+        font-weight: 600;
+      }
+
+      .editor-actions button.secondary {
+        background: rgba(255, 255, 255, 0.12);
+        color: inherit;
+      }
+
+      #copyStatus {
+        font-size: 0.85rem;
+        opacity: 0.85;
+        min-height: 1.2em;
+      }
+
+      #snippet {
+        width: min(90vw, 40rem);
+        min-height: 8em;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.85rem;
+        padding: 0.75em;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(0, 0, 0, 0.25);
+        color: inherit;
+        white-space: pre;
+        overflow: auto;
+      }
+    </style>
+  </head>
+
+  <body class="u-fill-height">
+    <header id="main-head">
+      <a class="header-identity" href="/">
+        <img id="logo" src="/images/logo.png" alt="Quilt" />
+      </a>
+      <h1>Level Editor</h1>
+    </header>
+
+    <main>
+      <div class="editor-toolbar">
+        <label class="editor-field">
+          Width
+          <input id="inputWidth" type="number" inputmode="numeric" min="1" max="12" value="4" />
+        </label>
+        <label class="editor-field">
+          Height
+          <input id="inputHeight" type="number" inputmode="numeric" min="1" max="12" value="4" />
+        </label>
+        <label class="editor-field">
+          Label (optional)
+          <input id="inputLabel" type="text" placeholder="level 11: sunrise" />
+        </label>
+      </div>
+
+      <div>
+        <div id="paletteLabel" class="editor-field">Color</div>
+        <div id="palette" role="group" aria-label="Tile color palette"></div>
+      </div>
+
+      <div id="canvas" role="grid" aria-label="Level grid"></div>
+
+      <div class="editor-actions">
+        <button id="btnCopy" type="button">Copy to clipboard</button>
+        <button id="btnFill" type="button" class="secondary">Fill with color</button>
+        <button id="btnClear" type="button" class="secondary">Clear to black</button>
+      </div>
+      <p id="copyStatus" role="status"></p>
+
+      <textarea id="snippet" readonly aria-label="Generated level source"></textarea>
+    </main>
+
+    <script src="/editor.js" type="module"></script>
+  </body>
+</html>

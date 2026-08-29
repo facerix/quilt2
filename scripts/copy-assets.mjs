@@ -17,6 +17,7 @@ const dist = join(root, 'dist');
 const files = [
   'index.html',
   'about.html',
+  'editor.html',
   'main.css',
   'manifest.json',
   '.htaccess',
